@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Carnet de notes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f2f5f8;--surface:#fff;--ink:#15233b;--muted:#5b6b82;--line:#d6dee8;--accent:#0f6b62;--accent-ink:#fff;--low:#b42318;--low-bg:#fde8e6;--high:#0b6b3a;--high-bg:#dff5e8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1724;--surface:#182234;--ink:#e8eef7;--muted:#97a6bd;--line:#2c3a52;--accent:#3cc2b3;--accent-ink:#06211e;--low:#ff9b90;--low-bg:#4a1f1b;--high:#7fe0a8;--high-bg:#14402a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 24px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+form{display:flex;gap:8px;flex:1 1 280px}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--muted);padding:4px 8px;font-weight:400}
+button.ghost:hover{color:var(--low)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center}
+th:first-child,td:first-child{text-align:left;font-weight:600;position:sticky;left:0;background:var(--surface)}
+thead th{font-weight:600;font-size:.9rem}
+tfoot td{font-weight:600;border-bottom:0;background:var(--bg)}
+tfoot td:first-child{background:var(--bg)}
+td input{width:64px;padding:6px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.avg{font-weight:800;border-radius:6px;padding:2px 8px;display:inline-block;min-width:56px}
+.low{background:var(--low-bg);color:var(--low)}.high{background:var(--high-bg);color:var(--high)}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.note{color:var(--muted);font-size:.85rem;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Carnet de notes</h1>
+<p class="sub">Ajoutez vos élèves et vos matières, saisissez les notes sur 20 : les moyennes se calculent toutes seules.</p>
+<div class="bar">
+<form id="fs"><input type="text" id="ns" placeholder="Nom de l’élève" aria-label="Nom de l’élève" required><button>Ajouter l’élève</button></form>
+<form id="fm"><input type="text" id="nm" placeholder="Nom de la matière" aria-label="Nom de la matière" required><button>Ajouter la matière</button></form>
+</div>
+<div class="wrap" id="out"></div>
+<p class="note">Les notes sont enregistrées automatiquement dans ce navigateur. Laissez une case vide si l’élève n’a pas de note.</p>
+</main>
+<script>
+var KEY="carnet-notes-v1";
+var D={subjects:[{id:"s1",name:"Mathématiques"},{id:"s2",name:"Français"}],students:[]};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.subjects&&p.students)D=p}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function uid(){return "i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function mean(a){a=a.filter(function(v){return typeof v==="number"&&!isNaN(v)});return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null}
+function fmt(v){return v===null?"–":v.toFixed(2).replace(".",",")}
+function cls(v){return v===null?"":v<10?"low":v>=14?"high":""}
+function badge(v){return '<span class="avg '+cls(v)+'">'+fmt(v)+'</span>'}
+function studentAvg(s){return mean(D.subjects.map(function(m){return s.grades[m.id]}))}
+function subjectAvg(m){return mean(D.students.map(function(s){return s.grades[m.id]}))}
+function render(){
+ var o=document.getElementById("out");
+ if(!D.students.length){o.innerHTML='<div class="empty">Aucun élève pour l’instant. Ajoutez le premier avec le champ ci-dessus.</div>';return}
+ var h='<table><thead><tr><th>Élève</th>';
+ D.subjects.forEach(function(m){h+='<th>'+esc(m.name)+' <button class="ghost" data-dm="'+m.id+'" aria-label="Supprimer la matière '+esc(m.name)+'">×</button></th>'});
+ h+='<th>Moyenne</th><th></th></tr></thead><tbody>';
+ D.students.forEach(function(s){
+  h+='<tr><td>'+esc(s.name)+'</td>';
+  D.subjects.forEach(function(m){var v=s.grades[m.id];h+='<td><input type="number" min="0" max="20" step="0.25" inputmode="decimal" data-s="'+s.id+'" data-m="'+m.id+'" value="'+(v===undefined?"":v)+'" aria-label="Note de '+esc(s.name)+' en '+esc(m.name)+'"></td>'});
+  h+='<td data-sa="'+s.id+'">'+badge(studentAvg(s))+'</td><td><button class="ghost" data-ds="'+s.id+'" aria-label="Supprimer '+esc(s.name)+'">Supprimer</button></td></tr>'});
+ h+='</tbody><tfoot><tr><td>Moyenne de la classe</td>';
+ D.subjects.forEach(function(m){h+='<td data-ma="'+m.id+'">'+badge(subjectAvg(m))+'</td>'});
+ h+='<td data-ca>'+badge(mean(D.students.map(studentAvg)))+'</td><td></td></tr></tfoot></table>';
+ o.innerHTML=h;
+}
+function refreshAvgs(){
+ D.students.forEach(function(s){var c=document.querySelector('[data-sa="'+s.id+'"]');if(c)c.innerHTML=badge(studentAvg(s))});
+ D.subjects.forEach(function(m){var c=document.querySelector('[data-ma="'+m.id+'"]');if(c)c.innerHTML=badge(subjectAvg(m))});
+ var c=document.querySelector("[data-ca]");if(c)c.innerHTML=badge(mean(D.students.map(studentAvg)));
+}
+document.getElementById("fs").addEventListener("submit",function(e){e.preventDefault();var i=document.getElementById("ns"),n=i.value.trim();if(!n)return;D.students.push({id:uid(),name:n,grades:{}});i.value="";save();render()});
+document.getElementById("fm").addEventListener("submit",function(e){e.preventDefault();var i=document.getElementById("nm"),n=i.value.trim();if(!n)return;D.subjects.push({id:uid(),name:n});i.value="";save();render()});
+var out=document.getElementById("out");
+out.addEventListener("input",function(e){
+ var t=e.target;if(!t.dataset.s)return;
+ var s=D.students.filter(function(x){return x.id===t.dataset.s})[0];if(!s)return;
+ var v=parseFloat(t.value.replace(",","."));
+ if(isNaN(v)){delete s.grades[t.dataset.m]}else{v=Math.max(0,Math.min(20,v));s.grades[t.dataset.m]=v}
+ save();refreshAvgs();
+});
+out.addEventListener("click",function(e){
+ var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.ds){D.students=D.students.filter(function(s){return s.id!==b.dataset.ds})}
+ else if(b.dataset.dm){D.subjects=D.subjects.filter(function(m){return m.id!==b.dataset.dm})}
+ else return;
+ save();render();
+});
+render();
+</script>
+</body>
+</html>
